@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
 import { User } from "../models/user-model.js";
 
 export async function register(req, res, next) {
@@ -44,6 +45,39 @@ export async function register(req, res, next) {
     if (err.name === "ValidationError") {
       return res.status(400).json({ error: { message: err.message } });
     }
+    next(err);
+  }
+}
+
+export async function login(req, res, next) {
+  try {
+    const { email, password } = req.body ?? {};
+
+    if (typeof email !== "string" || typeof password !== "string") {
+      return res
+        .status(400)
+        .json({ error: { message: "email and password are required" } });
+    }
+
+    const gecersiz = () =>
+      res.status(401).json({ error: { message: "Invalid email or password" } });
+
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user) {
+      return gecersiz();
+    }
+
+    const dogru = await bcrypt.compare(password, user.passwordHash);
+    if (!dogru) {
+      return gecersiz();
+    }
+
+    const token = jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET, {
+      expiresIn: process.env.JWT_EXPIRES_IN || "1h",
+    });
+
+    res.json({ token, user });
+  } catch (err) {
     next(err);
   }
 }
