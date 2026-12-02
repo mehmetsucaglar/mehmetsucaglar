@@ -80,4 +80,14 @@ export async function login(req, res, next) {
   } catch (err) {
     next(err);
   }
+}export async function me(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(401).json({ error: { message: "Unauthorized" } });
+    }
+    res.json(user);
+  } catch (err) {
+    next(err);
+  }
 }
