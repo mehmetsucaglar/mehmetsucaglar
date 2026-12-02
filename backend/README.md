@@ -1,6 +1,6 @@
 # Kampüs Etkinlik API (Backend)
 
-Express ile yazılmış, etkinlikleri JSON olarak sunan REST API. Veriler **MongoDB**'de (Mongoose ile) saklanır; sunucu yeniden başlasa da kayıtlar kaybolmaz. Etkinlikler oluşturulabilir, listelenebilir, aranabilir, güncellenebilir ve silinebilir (tam CRUD).
+Express ile yazılmış, etkinlikleri JSON olarak sunan REST API. Veriler **MongoDB**'de (Mongoose ile) saklanır. Kullanıcılar kayıt olur, giriş yapar ve **JWT** alır; etkinlik oluşturma, güncelleme ve silme token ister, bir etkinliği yalnızca sahibi değiştirebilir. Etkinlikleri okumak (GET) herkese açıktır.
 
 ## Çalıştırma
 
@@ -8,8 +8,8 @@ Express ile yazılmış, etkinlikleri JSON olarak sunan REST API. Veriler **Mong
 cd backend
 npm install
 cp .env.example .env     # Windows: copy .env.example .env
-# .env içindeki MONGODB_URI değerini kendi MongoDB adresinle değiştir
-npm run seed             # örnek 6 etkinliği veritabanına yükler
+# .env içindeki MONGODB_URI ve JWT_SECRET değerlerini kendi değerlerinle değiştir
+npm run seed             # örnek kullanıcıyı ve 6 etkinliği veritabanına yükler
 npm run dev
 ```
 
@@ -21,10 +21,14 @@ Sunucu `http://localhost:3000` adresinde açılır. Sağlık kontrolü: <http://
 | --- | --- | --- |
 | `PORT` | Sunucunun dinleyeceği port (isteğe bağlı) | `3000` |
 | `MONGODB_URI` | MongoDB bağlantı adresi (zorunlu) | `mongodb://127.0.0.1:27017/kampus` |
+| `JWT_SECRET` | Token'ları imzalayan gizli anahtar (zorunlu). Uzun ve rastgele olmalı. Yoksa sunucu başlamaz. | `degistir-bunu-uzun-rastgele-bir-deger` |
+| `JWT_EXPIRES_IN` | Token'ın geçerlilik süresi (isteğe bağlı, varsayılan `1h`) | `1h` |
 
-`.env` dosyası GitHub'a gönderilmez. Gerçek adres (kullanıcı adı ve şifre dahil) yalnızca kendi `.env` dosyanda durur. Gerekli değişkenler için `.env.example` dosyasına bakın.
+`.env` dosyası GitHub'a gönderilmez. Gerçek değerler (MongoDB adresi, kullanıcı adı, parola ve `JWT_SECRET`) yalnızca kendi `.env` dosyanda durur. Gerekli değişkenler için `.env.example` dosyasına bakın. Rastgele bir secret üretmek için:
 
-Yerel MongoDB için `mongodb://127.0.0.1:27017/kampus`, MongoDB Atlas için Atlas'ın verdiği `mongodb+srv://...` adresi kullanılabilir. Veritabanı adı adresin sonundaki `/kampus` kısmıdır.
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
 ## Komutlar
 
@@ -32,9 +36,7 @@ Yerel MongoDB için `mongodb://127.0.0.1:27017/kampus`, MongoDB Atlas için Atla
 | --- | --- |
 | `npm run dev` | `node --watch` ile başlatır, dosya değişince yeniden başlar |
 | `npm start` | Normal başlatır |
-| `npm run seed` | `events` koleksiyonunu boşaltır ve 6 örnek etkinlik ekler (2'si geçmiş tarihli). Kaç kez çalıştırılırsa çalıştırılsın sonuçta 6 kayıt kalır. |
-
-Testler: sunucu açıkken `newman run https://webdersi.vercel.app/test.json` (18 istek, 45 test). Son çalıştırmanın sonucu `requests/run-results.json` dosyasındadır.
+| `npm run seed` | Etkinlikleri ve kullanıcıları siler; bir seed kullanıcısı (parolası hash'li, rastgele) ve ona ait 6 örnek etkinlik ekler (2'si geçmiş tarihli). Kaç kez çalıştırılırsa çalıştırılsın sonuçta 6 etkinlik kalır. |
 
 ## Klasör yapısı
 
@@ -42,13 +44,17 @@ Testler: sunucu açıkken `newman run https://webdersi.vercel.app/test.json` (18
 backend/
   src/
     app.js                           Express uygulaması, middleware, route bağlama
-    server.js                        .env okur, veritabanına bağlanır, portu dinler
-    seed.js                          Örnek verileri veritabanına yükler
+    server.js                        .env okur, JWT_SECRET'ı denetler, veritabanına bağlanır, portu dinler
+    seed.js                          Seed kullanıcısını ve örnek etkinlikleri yükler
     config/database.js               MongoDB bağlantısı (MONGODB_URI'yi .env'den okur)
-    models/event-model.js            Mongoose schema ve modeli (doğrulama kuralları)
+    middleware/auth.js               Bearer token'ı doğrular, req.user'ı doldurur
+    models/event-model.js            Etkinlik schema'sı (owner dahil)
+    models/user-model.js             Kullanıcı schema'sı (passwordHash yanıtlarda gizli)
     utils/date.js                    GG-AA-YYYY <-> Date dönüşümü, bugünün başı
+    routes/auth-routes.js            /auth/register, /auth/login, /auth/me
     routes/event-routes.js           Hangi adres hangi fonksiyona gider
-    controllers/event-controller.js  İsteği işler, veritabanıyla konuşur, yanıtı döndürür
+    controllers/auth-controller.js   Kayıt, giriş, ben kimim
+    controllers/event-controller.js  Etkinlik işlemleri ve sahiplik kontrolü
     data/seed-events.js              Seed için örnek etkinlikler
   requests/
     kampus-api.json                  Postman collection
@@ -58,7 +64,9 @@ backend/
   package.json
 ```
 
-## Veri modeli (Event)
+## Veri modelleri
+
+### Event
 
 | Alan | Tür | Kural |
 | --- | --- | --- |
@@ -69,31 +77,43 @@ backend/
 | `location` | String | isteğe bağlı, boşluklar kırpılır |
 | `description` | String | isteğe bağlı, en çok 500 karakter |
 | `capacity` | Number | en az 0, varsayılan 0 |
-| `createdAt`, `updatedAt` | Date | MongoDB/Mongoose otomatik ekler |
+| `owner` | ObjectId | zorunlu, etkinliği oluşturan kullanıcının `_id`'si. **Token'dan gelir**, body'ye yazılan yok sayılır ve değiştirilemez |
+| `createdAt`, `updatedAt` | Date | otomatik |
 
-Her kaydın kimliği MongoDB'nin ürettiği `_id` alanıdır. Tarih veritabanında gerçek `Date` olduğu için doğru sıralanır ve `$gte` ile karşılaştırılır. Yanlış biçim (`2026-12-20`) ya da geçersiz gün (`31-02-2026`) 400 döner.
+### User
+
+| Alan | Tür | Kural |
+| --- | --- | --- |
+| `name` | String | zorunlu |
+| `email` | String | zorunlu, benzersiz, küçük harfe çevrilir, boşluklar kırpılır |
+| `passwordHash` | String | parolanın bcrypt hash'i. **Hiçbir yanıtta görünmez.** |
+| `createdAt`, `updatedAt` | Date | otomatik |
 
 ## REST sözleşmesi
 
-| Method | Endpoint | Amaç | Başarılı | Hata |
-| --- | --- | --- | --- | --- |
-| GET | `/health` | Sunucu ayakta mı | 200 | — |
-| GET | `/events` | Listeyi getir (`?search=` ve `?category=` ile filtrelenebilir) | 200 | — |
-| GET | `/events/upcoming` | Bugün ve sonrası, tarihe göre sıralı | 200 | — |
-| GET | `/events/:id` | Tek etkinlik | 200 | 404 |
-| POST | `/events` | Yeni etkinlik | 201 | 400 |
-| PATCH | `/events/:id` | Gönderilen alanları güncelle | 200 | 400, 404 |
-| DELETE | `/events/:id` | Sil | 204 (gövde yok) | 404 |
+| Method | Endpoint | Amaç | Token | Başarılı | Hata |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/health` | Sunucu ayakta mı | — | 200 | — |
+| POST | `/auth/register` | Kayıt ol | — | 201 | 400, 409 |
+| POST | `/auth/login` | Giriş yap, token al | — | 200 | 400, 401 |
+| GET | `/auth/me` | Token sahibini getir | gerekli | 200 | 401 |
+| GET | `/events` | Liste (`?search=` ve `?category=`) | — | 200 | — |
+| GET | `/events/upcoming` | Bugün ve sonrası, tarihe göre sıralı | — | 200 | — |
+| GET | `/events/:id` | Tek etkinlik | — | 200 | 404 |
+| POST | `/events` | Yeni etkinlik | gerekli | 201 | 400, 401 |
+| PATCH | `/events/:id` | Gönderilen alanları güncelle (yalnızca sahibi) | gerekli | 200 | 400, 401, 403, 404 |
+| DELETE | `/events/:id` | Sil (yalnızca sahibi) | gerekli | 204 | 401, 403, 404 |
 
-`/events/upcoming` route'u `/events/:id`'den **önce** tanımlıdır; aksi hâlde "upcoming" bir id sanılır.
+Token şu başlıkla gönderilir: `Authorization: Bearer <token>`.
 
 ### Status code'lar
 
-- **200** tamam
-- **201** oluşturuldu
-- **204** içerik yok (silindi)
+- **200** tamam, **201** oluşturuldu, **204** içerik yok (silindi)
 - **400** eksik/yanlış veri
+- **401** kimlik doğrulanamadı: token yok, bozuk, başka secret'la imzalanmış ya da süresi dolmuş; giriş bilgileri yanlış
+- **403** giriş yapılmış ama bu etkinlik kullanıcıya ait değil
 - **404** bulunamadı (geçersiz ya da olmayan `_id` dahil)
+- **409** bu e-posta zaten kayıtlı
 - **500** beklenmeyen sunucu hatası
 
 ### Hata biçimi
@@ -104,82 +124,56 @@ Bütün hatalar aynı biçimdedir:
 { "error": { "message": "Event not found" } }
 ```
 
-### Örnekler
+### Kimlik doğrulama örnekleri
 
-**GET /health** → `200`
-
-```json
-{ "status": "ok", "time": "2026-11-25T07:00:00.000Z", "student": "2416501032" }
-```
-
-**GET /events?search=atölye&category=Atölye** → `200`
-
-`search` başlıkta büyük/küçük harf fark etmeden arar, `category` tam eşleşir. İkisi birlikte kullanılabilir.
+**POST /auth/register** → `201`
 
 ```json
-[
-  {
-    "_id": "6b067d2879040e355d779447",
-    "title": "Sokak Fotoğrafçılığı Atölyesi",
-    "category": "Atölye",
-    "capacity": 25,
-    "date": "03-12-2026",
-    "time": "10:00",
-    "location": "Kampüs Topluluk Odası",
-    "description": "...",
-    "createdAt": "2026-11-25T06:16:08.168Z",
-    "updatedAt": "2026-11-25T06:16:08.168Z"
-  }
-]
+{ "name": "Ayşe", "email": "ayse@ornek.com", "password": "gizli123" }
 ```
 
-**GET /events/upcoming** → `200`
+Yanıt: `{ "_id": "...", "name": "Ayşe", "email": "ayse@ornek.com", ... }`. Parola en az 6 karakter olmalı; `name`, `email` ve `password` zorunlu (eksikse 400). Aynı e-posta ikinci kez kaydedilirse 409 döner. Parola veritabanına düz metin değil bcrypt hash'i olarak yazılır, yanıtlarda `passwordHash` yoktur.
 
-Bugün ve sonraki etkinlikler, en yakın tarih önce. Geçmiş tarihli etkinlikler listede yer almaz.
-
-**GET /events/:id** → `200` (`:id` yerine listeden aldığın `_id` yazılır)
-
-**GET /events/yok** veya veritabanında olmayan bir `_id` → `404`
+**POST /auth/login** → `200`
 
 ```json
-{ "error": { "message": "Event not found" } }
+{ "email": "ayse@ornek.com", "password": "gizli123" }
 ```
 
-**POST /events** (Body: raw JSON) → `201`
+Yanıt: `{ "token": "eyJhbGciOi...", "user": { "_id": "...", "name": "Ayşe", "email": "ayse@ornek.com" } }`. Yanlış parola ve kayıtsız e-posta **aynı** yanıtı verir: `401 { "error": { "message": "Invalid email or password" } }`. Böylece hangi e-postaların kayıtlı olduğu öğrenilemez.
+
+**GET /auth/me** → `200`
+
+`Authorization: Bearer <token>` ile token sahibi döner. Token yoksa, bozuksa, `Bearer` öneki yoksa, başka secret'la imzalanmışsa ya da süresi dolmuşsa `401`.
+
+### Etkinlik örnekleri
+
+**GET /events?search=atölye&category=Atölye** → `200`: `search` başlıkta büyük/küçük harf fark etmeden arar, `category` tam eşleşir.
+
+**GET /events/upcoming** → `200`: bugün ve sonraki etkinlikler, en yakın tarih önce.
+
+**GET /events/yok** veya olmayan bir `_id` → `404`: `{ "error": { "message": "Event not found" } }`
+
+**POST /events** (Header: `Authorization: Bearer <token>`) → `201`
 
 ```json
-{
-  "title": "Git Atölyesi",
-  "category": "Atölye",
-  "date": "20-12-2026",
-  "capacity": 30
-}
+{ "title": "Git Atölyesi", "category": "Atölye", "date": "20-12-2026", "capacity": 30 }
 ```
 
-Yanıt, kaydın `_id`, `createdAt` ve `updatedAt` alanlarıyla birlikte hâlidir. `title`, `category` ve `date` zorunludur.
+Yanıttaki `owner`, token sahibinin `_id`'sidir. Body'ye `owner` yazılsa bile yok sayılır. Token yoksa `401`, zorunlu alan eksikse ya da tarih `GG-AA-YYYY` biçiminde değilse `400`.
 
-**POST /events** (sadece `title`) → `400`
+**PATCH /events/:id** (Header: `Authorization: Bearer <token>`)
 
-```json
-{ "error": { "message": "Event validation failed: category: Path `category` is required., date: Path `date` is required." } }
-```
-
-**POST /events** (yanlış tarih biçimi: `"date": "2026-12-20"`) → `400`
-
-**PATCH /events/:id** (Body: `{ "capacity": 55 }`) → `200`
-
-Sadece gönderilen alanlar değişir, yanıtta güncel kayıt döner. Kurallar güncellemede de geçerlidir.
-
-| Body | Sonuç |
+| Durum | Sonuç |
 | --- | --- |
-| `{ "capacity": 55 }` | 200, sadece `capacity` değişir |
-| `{ "title": " Yeni Başlık " }` | 200, `"Yeni Başlık"` (boşluklar kırpılır) |
-| `{}` | 400 `Body is empty` |
-| `{ "category": "Parti" }` | 400 (geçersiz kategori) |
-| `{ "_id": "abc" }` | 400 `_id cannot be changed` |
-| `{ "date": "25-12-2026" }` | 200, tarih güncellenir |
-| geçersiz ya da olmayan `:id` | 404 |
+| Sahibi, `{ "capacity": 55 }` | 200, yalnızca `capacity` değişir |
+| Başka bir kullanıcı | 403 |
+| Token yok | 401 |
+| Olmayan ya da geçersiz `:id` | 404 |
+| Boş body `{}` | 400 `Body is empty` |
+| `{ "category": "Parti" }` | 400 |
+| `{ "owner": "..." }` ya da `{ "_id": "..." }` | 400 `... cannot be changed` |
 
-**DELETE /events/:id** → `204` (gövde yok)
+**DELETE /events/:id** (Header: `Authorization: Bearer <token>`)
 
-Aynı id ile ikinci istek, geçersiz ya da olmayan `:id` → `404`.
+Sahibi siler: `204` (gövde yok). Başka bir kullanıcı: `403`. Token yok: `401`. Olmayan `:id` ya da ikinci silme: `404`.
