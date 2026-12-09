@@ -38,6 +38,10 @@ h1, h2, h3 { overflow-wrap: anywhere; line-height: 1.2; }
 .menu a { display: flex; align-items: center; min-height: var(--dokunma); padding: 0 .6rem; border-radius: var(--kose); color: var(--renk-baslik-yazi); text-decoration: none; }
 .menu a:hover { background: var(--renk-ana-koyu); color: var(--renk-baslik-yazi); }
 .menu a[aria-current="page"] { background: var(--renk-zemin); color: var(--renk-ana-koyu); font-weight: 700; }
+.menu-kullanici { display: flex; align-items: center; min-height: var(--dokunma); padding: 0 .6rem; color: var(--renk-baslik-yazi); font-weight: 700; }
+.menu-cikis { min-height: var(--dokunma); padding: 0 .6rem; border: 0; border-radius: var(--kose); background: transparent; color: var(--renk-baslik-yazi); font: inherit; cursor: pointer; }
+.menu-cikis:hover { background: var(--renk-ana-koyu); }
+.buton:disabled { opacity: .6; cursor: not-allowed; }
 
 main { max-width: var(--icerik-genislik); margin: 0 auto; padding: var(--bosluk-m); }
 footer { border-top: 1px solid var(--renk-kenar); color: var(--renk-soluk); text-align: center; padding: var(--bosluk-m); font-size: .95rem; }

@@ -5,6 +5,7 @@ import "./App.css";
 import Header from "./components/layout/Header";
 import Navigation from "./components/layout/Navigation";
 import Footer from "./components/layout/Footer";
+import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 import HomePage from "./pages/HomePage";
 import EventsPage from "./pages/EventsPage";
@@ -34,9 +35,9 @@ function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/events/:id" element={<EventDetailPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/admin/new" element={<AdminNewPage />} />
-          <Route path="/admin/:id/edit" element={<AdminEditPage />} />
+          <Route path="/admin" element={<ProtectedRoute><AdminPage /></ProtectedRoute>} />
+          <Route path="/admin/new" element={<ProtectedRoute><AdminNewPage /></ProtectedRoute>} />
+          <Route path="/admin/:id/edit" element={<ProtectedRoute><AdminEditPage /></ProtectedRoute>} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

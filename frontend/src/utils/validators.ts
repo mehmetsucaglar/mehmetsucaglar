@@ -14,6 +14,7 @@ export function validateEvent(data: EventFormData): EventFormErrors {
   const errors: EventFormErrors = {};
 
   if (data.title.trim().length < 3) errors.title = "Etkinlik adı en az 3 karakter olmalı.";
+  else if (data.title.trim().length > 100) errors.title = "Etkinlik adı en çok 100 karakter olabilir.";
   if (data.category === "") errors.category = "Bir kategori seçin.";
   if (data.date === "") errors.date = "Tarih seçin.";
   if (data.time === "") errors.time = "Saat seçin.";
@@ -25,6 +26,7 @@ export function validateEvent(data: EventFormData): EventFormErrors {
   }
 
   if (data.description.trim().length < 10) errors.description = "Açıklama en az 10 karakter olmalı.";
+  else if (data.description.trim().length > 500) errors.description = "Açıklama en çok 500 karakter olabilir.";
 
   return errors;
 }

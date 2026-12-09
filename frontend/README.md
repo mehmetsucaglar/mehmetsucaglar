@@ -3,7 +3,7 @@
 **Canlı site:** https://mehmetsucaglar-frontend.vercel.app/
 
 Fakültedeki seminer, atölye ve söyleşileri listeleyen, etkinlik ekleme / güncelleme / silme yapılabilen React uygulaması.
-Veriler Context ile tutulur; bir sayfada yapılan değişiklik tüm sayfalarda görünür (sayfa yenilenince başlangıç verisine dönülür).
+Veriler kendi backend API'mizden (`../backend`) gelir; kullanıcı kayıt olur, giriş yapar ve yalnızca kendi etkinliklerini ekler, düzenler, siler. Oturum (JWT) `localStorage`'da tutulur, sayfa yenilenince korunur.
 
 ## Sayfalar (10 rota)
 
@@ -22,16 +22,17 @@ Veriler Context ile tutulur; bir sayfada yapılan değişiklik tüm sayfalarda g
 
 ## Klasör yapısı (`src/`)
 
-- `main.tsx` — giriş dosyası; `BrowserRouter` ve `EventsProvider` ile uygulamayı sarar.
+- `main.tsx` — giriş dosyası; `BrowserRouter`, `AuthProvider` ve `EventsProvider` ile uygulamayı sarar.
 - `App.tsx` — Header, Navigation, Footer ve 10 rotanın tanımı.
-- `context/` — `EventsProvider` (etkinlik listesi + ekle/güncelle/sil), `useEvents` hook'u.
+- `api/` — `client.ts` (tek ortak Axios istemcisi, token interceptor'ı, hata mesajı yardımcısı), `event-service.ts`, `auth-service.ts`.
+- `context/` — `AuthProvider` (giriş yapan kullanıcı, login/logout), `EventsProvider` (API'den gelen liste, loading/error, ekle/güncelle/sil), `useAuth` ve `useEvents` hook'ları.
 - `pages/` — her rota için bir sayfa bileşeni.
-- `components/layout/` — Header, Navigation, Footer.
+- `components/layout/` — Header, Navigation (oturuma göre değişir, Çıkış düğmesi), Footer.
+- `components/auth/` — ProtectedRoute (giriş isteyen sayfaları sarar).
 - `components/events/` — EventCard, EventList, EventFilter, EventDetail.
 - `components/forms/` — EventForm, FormField.
-- `data/events.ts` — başlangıç etkinlikleri.
-- `types/campus-event.ts` — veri tipleri.
-- `utils/` — arama/filtre (`filter-events.ts`), form doğrulama (`validators.ts`), tarih biçimi (`format.ts`).
+- `types/` — `campus-event.ts` (`_id`, `owner` dahil), `user.ts`.
+- `utils/` — form doğrulama (`validators.ts`), tarih biçimi (`format.ts`), API ↔ tarih kutusu dönüştürücüleri (`format-date.ts`).
 - `App.css` — tüm stiller.
 
 ## Form doğrulama kuralları
@@ -43,8 +44,19 @@ Veriler Context ile tutulur; bir sayfada yapılan değişiklik tüm sayfalarda g
 
 ## Kurulum ve çalıştırma
 
+Önce backend çalışıyor olmalı (`../backend/README.md`): `npm run seed`, `npm run dev`. İki terminal gerekir; biri kapalıysa hiçbir şey çalışmaz.
+
 1. Bağımlılıkları yüklemek için: `npm install`
-2. Geliştirme sunucusunu başlatmak için: `npm run dev`
-3. Yayına hazırlamak için: `npm run build`
+2. `.env` dosyasını oluştur: `cp .env.example .env` (Windows: `copy .env.example .env`)
+3. Geliştirme sunucusunu başlatmak için: `npm run dev` (`.env` değişince yeniden başlat)
+4. Yayına hazırlamak için: `npm run build`
+
+### Ortam değişkenleri
+
+| Değişken | Açıklama | Örnek |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` | Backend'in adresi. Yalnızca buradan okunur, kodda sabit adres yoktur. | `http://localhost:3000` |
+
+Backend tarafında `CORS_ORIGIN`, bu frontend'in adresi (`http://localhost:5173`) olmalıdır. `.env` dosyası GitHub'a gönderilmez, `.env.example` gönderilir.
 
 `vercel.json` tüm adresleri `index.html`'e yönlendirir; böylece `/events` gibi adresler doğrudan açılınca da çalışır.

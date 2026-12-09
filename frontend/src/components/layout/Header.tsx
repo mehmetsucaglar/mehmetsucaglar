@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import { matchPath, useLocation } from "react-router-dom";
 import { useEvents } from "../../context/use-events";
-import { findEventById } from "../../utils/filter-events";
 
 interface PageInfo {
   path: string;
@@ -21,15 +20,16 @@ const pages: PageInfo[] = [
 
 export default function Header() {
   const { pathname } = useLocation();
-  const { events } = useEvents();
+  const { events, loading } = useEvents();
 
   const detailMatch = matchPath("/events/:id", pathname);
   const editMatch = matchPath("/admin/:id/edit", pathname);
   const eventId = detailMatch?.params.id ?? editMatch?.params.id;
-  const event = eventId ? findEventById(events, eventId) : undefined;
+  const event = eventId ? events.find((e) => e._id === eventId) : undefined;
   const page = pages.find((p) => matchPath(p.path, pathname));
 
-  let title = "Sayfa Bulunamadı";
+  // Etkinlik listesi yüklenirken "bulunamadı" yazısı yanıp sönmesin
+  let title = eventId && loading ? "Yükleniyor…" : "Sayfa Bulunamadı";
   let text: string | undefined;
 
   if (page) {

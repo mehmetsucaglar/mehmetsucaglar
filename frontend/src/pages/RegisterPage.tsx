@@ -1,31 +1,53 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { register } from "../api/auth-service";
+import { getErrorMessage, getStatus } from "../api/client";
 import FormField from "../components/forms/FormField";
+import { useAuth } from "../context/use-auth";
 import { validateRegister, type RegisterErrors } from "../utils/validators";
 
 export default function RegisterPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const [valid, setValid] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submitting) return;
+
+    // 1. Önce alan kontrolleri
     const found = validateRegister(name, email, password, password2);
     setErrors(found);
-    setValid(Object.keys(found).length === 0);
+    if (Object.keys(found).length > 0) return;
+
+    // 2. Kayıt, sonra aynı bilgilerle giriş
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await register(name.trim(), email.trim(), password);
+      await login(email.trim(), password);
+      navigate("/admin");
+    } catch (err) {
+      setSubmitError(getStatus(err) === 409 ? "Bu e-posta zaten kayıtlı." : getErrorMessage(err));
+      setSubmitting(false);
+    }
   }
 
   return (
     <>
-      {valid && (
-        <p className="mesaj mesaj-basari" role="status">
-          Form geçerli. Gerçek kayıt sonraki sprintlerde eklenecek.
-        </p>
-      )}
       <form className="form" noValidate onSubmit={handleSubmit}>
+        {submitError && (
+          <p className="mesaj mesaj-hata" role="alert">
+            {submitError}
+          </p>
+        )}
         <FormField id="name" label="Ad Soyad" error={errors.name}>
           <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={errors.name ? true : undefined} />
         </FormField>
@@ -39,7 +61,9 @@ export default function RegisterPage() {
           <input id="password2" type="password" value={password2} onChange={(e) => setPassword2(e.target.value)} aria-invalid={errors.password2 ? true : undefined} />
         </FormField>
         <p className="form-butonlar">
-          <button type="submit" className="buton">Kayıt ol</button>
+          <button type="submit" className="buton" disabled={submitting}>
+            {submitting ? "Kaydediliyor…" : "Kayıt ol"}
+          </button>
         </p>
       </form>
       <p className="form-baglantilar">
