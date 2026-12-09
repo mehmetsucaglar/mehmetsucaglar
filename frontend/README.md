@@ -1,6 +1,6 @@
 # Kampüs Etkinlikleri (React + TypeScript + Vite)
 
-**Canlı site:** https://mehmetsucaglar-frontend.vercel.app/
+**Canlı site:** https://mehmetsucaglar-frontend.vercel.app/ (canlı sitede API adresi henüz tanımlı olmadığı için veriler gelmez; uygulamayı yerelde çalıştırmak için aşağıya bakın)
 
 Fakültedeki seminer, atölye ve söyleşileri listeleyen, etkinlik ekleme / güncelleme / silme yapılabilen React uygulaması.
 Veriler kendi backend API'mizden (`../backend`) gelir; kullanıcı kayıt olur, giriş yapar ve yalnızca kendi etkinliklerini ekler, düzenler, siler. Oturum (JWT) `localStorage`'da tutulur, sayfa yenilenince korunur.
@@ -12,12 +12,12 @@ Veriler kendi backend API'mizden (`../backend`) gelir; kullanıcı kayıt olur, 
 | `/` | Ana sayfa (yaklaşan 2 etkinlik) |
 | `/events` | Tüm etkinlikler, arama ve kategori filtresi |
 | `/events/:id` | Etkinlik detayı |
-| `/admin` | Yönetim: etkinlik tablosu, düzenle / sil (silmeden önce onay) |
-| `/admin/new` | Etkinlik ekle |
-| `/admin/:id/edit` | Etkinlik güncelle |
-| `/login` | Giriş formu (doğrulamalı) |
-| `/register` | Kayıt formu (doğrulamalı) |
-| `/forgot-password` | Şifremi unuttum formu (doğrulamalı) |
+| `/admin` | Yönetim (giriş gerekir): etkinlik tablosu; Düzenle ve Sil yalnızca etkinliğin sahibine görünür (silmeden önce onay) |
+| `/admin/new` | Etkinlik ekle (giriş gerekir) |
+| `/admin/:id/edit` | Etkinlik güncelle (giriş gerekir, yalnızca sahibi) |
+| `/login` | Giriş formu (doğrulamalı, API'ye bağlı) |
+| `/register` | Kayıt formu (doğrulamalı, API'ye bağlı; kayıttan sonra otomatik giriş) |
+| `/forgot-password` | Şifremi unuttum formu (doğrulamalı; demo, e-posta gönderilmez) |
 | `*` | Sayfa bulunamadı |
 
 ## Klasör yapısı (`src/`)
@@ -37,7 +37,7 @@ Veriler kendi backend API'mizden (`../backend`) gelir; kullanıcı kayıt olur, 
 
 ## Form doğrulama kuralları
 
-- **Etkinlik:** ad en az 3 karakter, kategori seçili, tarih ve saat dolu, yer boş değil, kontenjan 1–1000 arası tam sayı, açıklama en az 10 karakter.
+- **Etkinlik:** ad 3–100 karakter, kategori seçili, tarih ve saat dolu, yer boş değil, kontenjan 1–1000 arası tam sayı, açıklama 10–500 karakter.
 - **Giriş:** geçerli e-posta, şifre en az 6 karakter.
 - **Kayıt:** ad soyad en az 3 karakter, geçerli e-posta, şifre en az 6 karakter, şifre tekrarı aynı.
 - **Şifremi unuttum:** geçerli e-posta.
