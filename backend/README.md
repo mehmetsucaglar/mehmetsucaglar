@@ -9,6 +9,7 @@ cd backend
 npm install
 cp .env.example .env     # Windows: copy .env.example .env
 # .env içindeki MONGODB_URI ve JWT_SECRET değerlerini kendi değerlerinle değiştir
+# CORS_ORIGIN, frontend'in adresi olmalı (varsayılan örnek: http://localhost:5173)
 npm run seed             # örnek kullanıcıyı ve 6 etkinliği veritabanına yükler
 npm run dev
 ```
@@ -23,6 +24,7 @@ Sunucu `http://localhost:3000` adresinde açılır. Sağlık kontrolü: <http://
 | `MONGODB_URI` | MongoDB bağlantı adresi (zorunlu) | `mongodb://127.0.0.1:27017/kampus` |
 | `JWT_SECRET` | Token'ları imzalayan gizli anahtar (zorunlu). Uzun ve rastgele olmalı. Yoksa sunucu başlamaz. | `degistir-bunu-uzun-rastgele-bir-deger` |
 | `JWT_EXPIRES_IN` | Token'ın geçerlilik süresi (isteğe bağlı, varsayılan `1h`) | `1h` |
+| `CORS_ORIGIN` | API'yi tarayıcıdan çağırmasına izin verilen tek adres: frontend'in adresi. Sonunda `/` olmaz, port doğru olmalı. Tanımlı değilse tarayıcı istekleri engellenir. | `http://localhost:5173` |
 
 `.env` dosyası GitHub'a gönderilmez. Gerçek değerler (MongoDB adresi, kullanıcı adı, parola ve `JWT_SECRET`) yalnızca kendi `.env` dosyanda durur. Gerekli değişkenler için `.env.example` dosyasına bakın. Rastgele bir secret üretmek için:
 
@@ -115,6 +117,10 @@ Token şu başlıkla gönderilir: `Authorization: Bearer <token>`.
 - **404** bulunamadı (geçersiz ya da olmayan `_id` dahil)
 - **409** bu e-posta zaten kayıtlı
 - **500** beklenmeyen sunucu hatası
+
+### CORS
+
+Backend yalnızca `CORS_ORIGIN` adresinden gelen tarayıcı isteklerine izin verir (`cors` paketinin `origin` ayarı). Postman ve Newman tarayıcı olmadığı için bu kurala takılmaz. Tarayıcı konsolunda "blocked by CORS policy" görürsen `CORS_ORIGIN` adresini ve backend'i yeniden başlatıp başlatmadığını kontrol et.
 
 ### Hata biçimi
 

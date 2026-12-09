@@ -9,6 +9,10 @@ if (!process.env.JWT_SECRET) {
   process.exit(1);
 }
 
+if (!process.env.CORS_ORIGIN) {
+  console.warn("Uyarı: CORS_ORIGIN tanımlı değil, tarayıcıdan gelen istekler engellenecek");
+}
+
 try {
   await connectDatabase();
   app.listen(PORT, () => {

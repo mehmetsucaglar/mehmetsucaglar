@@ -5,7 +5,9 @@ import authRoutes from "./routes/auth-routes.js";
 
 const app = express();
 
-app.use(cors());
+// Yalnızca CORS_ORIGIN adresindeki frontend API'yi tarayıcıdan çağırabilir.
+// CORS_ORIGIN tanımlı değilse hiçbir siteye izin verilmez (false = CORS kapalı).
+app.use(cors({ origin: process.env.CORS_ORIGIN || false }));
 app.use(express.json()); // body -> req.body
 
 app.get("/health", (req, res) => {
